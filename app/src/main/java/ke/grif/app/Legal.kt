@@ -17,7 +17,7 @@ GRIF is free and provided as it is. Nothing here limits your rights under Kenyan
 Questions or disputes: contact the developer through the MoonlitEchoes YouTube channel.
 
 PRIVACY POLICY (draft)
-Caller names, categories, schedules and theme are stored on your phone. GRIF has no account and sends none of this to the developer. Android backup may copy it to your Google account if you have backup on.
+Caller names, photos, descriptions, categories, schedules and theme are stored on your phone. GRIF has no account and sends none of this to the developer. Android backup may copy it to your Google account if you have backup on.
 GRIF uses notifications, alarms, vibration and restart detection so calls can ring. It does not access contacts, messages, call history or the microphone.
 Delete a call to remove it, or uninstall GRIF to remove the app's data from your phone.
 The YouTube and Instagram buttons are optional and open services with their own privacy policies."""
