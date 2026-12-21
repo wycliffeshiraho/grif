@@ -1,0 +1,127 @@
+package ke.grif.app
+
+import android.app.*
+import android.content.*
+import android.media.RingtoneManager
+import android.os.*
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class GrifCall(val id: Int, val name: String, val category: String, val at: Long, val ring: Int, val repeatMin: Int, val on: Boolean)
+
+object Store {
+    private fun prefs(c: Context) = c.getSharedPreferences("grif", Context.MODE_PRIVATE)
+    fun load(c: Context): List<GrifCall> {
+        val a = JSONArray(prefs(c).getString("calls", "[]"))
+        return List(a.length()) { a.getJSONObject(it) }.map {
+            GrifCall(it.getInt("id"), it.getString("name"), it.getString("category"), it.getLong("at"), it.getInt("ring"), it.getInt("repeat"), it.getBoolean("on"))
+        }
+    }
+    private fun write(c: Context, list: List<GrifCall>) {
+        val a = JSONArray()
+        list.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("category", it.category).put("at", it.at).put("ring", it.ring).put("repeat", it.repeatMin).put("on", it.on)) }
+        prefs(c).edit().putString("calls", a.toString()).apply()
+    }
+    fun save(c: Context, call: GrifCall) {
+        write(c, load(c).filter { it.id != call.id } + call)
+        Alarms.set(c, call)
+    }
+    fun delete(c: Context, call: GrifCall) {
+        Alarms.set(c, call.copy(on = false))
+        write(c, load(c).filter { it.id != call.id })
+    }
+}
+
+object Alarms {
+    fun canBeExact(c: Context) = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    fun set(c: Context, call: GrifCall) {
+        val manager = c.getSystemService(AlarmManager::class.java)
+        val pending = PendingIntent.getBroadcast(c, call.id, Intent(c, RingReceiver::class.java).putExtra("id", call.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        manager.cancel(pending)
+        if (!call.on) return
+        if (canBeExact(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
+    }
+    fun next(call: GrifCall): GrifCall {
+        if (call.repeatMin == 0) return call.copy(on = false)
+        var at = call.at
+        while (at <= System.currentTimeMillis()) at += call.repeatMin * 60_000L
+        return call.copy(at = at)
+    }
+}
+
+class RingReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        val call = Store.load(c).find { it.id == intent.getIntExtra("id", -1) && it.on } ?: return
+        val manager = c.getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel("calls", "Simulated calls", NotificationManager.IMPORTANCE_HIGH)
+        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
+        channel.vibrationPattern = longArrayOf(0, 800, 800)
+        manager.createNotificationChannel(channel)
+        val open = Intent(c, IncomingActivity::class.java).putExtra("name", call.name).putExtra("category", call.category).putExtra("ring", call.ring).putExtra("id", call.id)
+        val note = Notification.Builder(c, "calls")
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
+            .setContentTitle(call.name)
+            .setContentText("GRIF simulated call (" + call.category + ")")
+            .setContentIntent(PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setTimeoutAfter(call.ring * 1000L)
+            .setAutoCancel(true)
+            .build()
+        note.flags = note.flags or Notification.FLAG_INSISTENT
+        manager.notify(call.id, note)
+        Store.save(c, Alarms.next(call))
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        Store.load(c).filter { it.on }.forEach {
+            Store.save(c, if (it.at > System.currentTimeMillis()) it else Alarms.next(it))
+        }
+    }
+}
+
+class IncomingActivity : ComponentActivity() {
+    private var stop: () -> Unit = {}
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("id", 0))
+        val tone = RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+        val vibrator = getSystemService(Vibrator::class.java)
+        val handler = Handler(Looper.getMainLooper())
+        tone?.play()
+        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 800), 0))
+        stop = { handler.removeCallbacksAndMessages(null); tone?.stop(); vibrator.cancel() }
+        handler.postDelayed({ finish() }, intent.getIntExtra("ring", 30) * 1000L)
+        setContent {
+            GrifTheme {
+                var answered by remember { mutableStateOf(false) }
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("\uD83C\uDF38", style = MaterialTheme.typography.displayLarge)
+                        Text(intent.getStringExtra("name") ?: "", style = MaterialTheme.typography.displaySmall)
+                        Text(intent.getStringExtra("category") ?: "")
+                        Text(if (answered) "Connected" else "GRIF simulated call")
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Button({ finish() }) { Text(if (answered) "End" else "Decline") }
+                        if (!answered) Button({ stop(); answered = true }) { Text("Answer") }
+                    }
+                }
+            }
+        }
+    }
+    override fun onStop() {
+        super.onStop()
+        stop()
+        finish()
+    }
+}
