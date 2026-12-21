@@ -106,7 +106,7 @@ class IncomingActivity : ComponentActivity() {
                 var answered by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("\uD83C\uDF38", style = MaterialTheme.typography.displayLarge)
+                        CallerPhoto(intent.getStringExtra("name") ?: "")
                         Text(intent.getStringExtra("name") ?: "", style = MaterialTheme.typography.displaySmall)
                         Text(intent.getStringExtra("category") ?: "")
                         Text(if (answered) "Connected" else "GRIF simulated call")
