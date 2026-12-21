@@ -226,6 +226,10 @@ fun CallForm(old: GrifCall?, done: () -> Unit) {
     var repeat by rememberSaveable { mutableStateOf(when (old?.repeatMin) { 60 -> "Hourly"; 1440 -> "Daily"; 10080 -> "Weekly"; else -> "Once" }) }
     val chosen = if (category == "Custom") custom.trim() else category
     Text(if (old == null) "New call" else "Edit call", style = MaterialTheme.typography.headlineMedium)
+    SavedCallers { n, c ->
+        name = n
+        if (c in categories) { category = c; custom = "" } else { category = "Custom"; custom = c }
+    }
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Caller name") })
     CategoryMenu(category) { category = it }
     if (category == "Custom") OutlinedTextField(custom, { custom = it }, Modifier.fillMaxWidth(), label = { Text("Your category") })
