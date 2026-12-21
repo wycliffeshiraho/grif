@@ -68,18 +68,29 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("grif", MODE_PRIVATE)
         setContent {
             var theme by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
+            var agreed by remember { mutableStateOf(prefs.getInt("terms", 0) == 1) }
             GrifTheme(theme) {
-                App(theme, refresh, { refresh++ }) { theme = it; prefs.edit().putString("theme", it).apply() }
+                if (!agreed) LegalScreen("Agree and Continue", true) {
+                    prefs.edit().putInt("terms", 1).putLong("termsAt", System.currentTimeMillis()).apply()
+                    agreed = true
+                } else App(theme, refresh, { refresh++ }) { theme = it; prefs.edit().putString("theme", it).apply() }
             }
         }
     }
 }
 
+fun whenText(at: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))
+
 @Composable
 fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> Unit) {
     var screen by rememberSaveable { mutableStateOf("home") }
+    var editing by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     BackHandler(screen != "home") { screen = "home" }
+    if (screen == "legal") {
+        LegalScreen("Back", false) { screen = "settings" }
+        return
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -90,7 +101,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                 Image(painterResource(R.drawable.ic_logo), "GRIF logo", Modifier.size(96.dp))
                 Text("GRIF \uD83C\uDF37", style = MaterialTheme.typography.displaySmall)
                 Text("Your sweet little way out")
-                Button({ screen = "new" }) { Text("+ New call") }
+                Button({ editing = 0; screen = "form" }) { Text("+ New call") }
                 if (refresh >= 0 && !Alarms.canBeExact(context)) {
                     TextButton({ context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }) {
                         Text("Allow exact alarms so calls ring on time")
@@ -99,13 +110,21 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                 val calls = remember(refresh) { Store.load(context).sortedBy { it.at } }
                 if (calls.isEmpty()) Text("No calls yet. Add your first one!")
                 calls.forEach { call ->
+                    val past = call.at <= System.currentTimeMillis()
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(call.name + " \u00B7 " + call.category, style = MaterialTheme.typography.titleMedium)
-                            Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(call.at)))
-                            Text("Rings " + call.ring + "s" + (if (call.repeatMin > 0) ", every " + call.repeatMin + " min" else "") + (if (call.on) "" else " \u00B7 off"))
-                            Row {
-                                if (call.on) TextButton({ Store.save(context, call.copy(on = false)); changed() }) { Text("Cancel") }
+                            Text(whenText(call.at))
+                            Text("Rings " + call.ring + "s" + (if (call.repeatMin > 0) ", every " + call.repeatMin + " min" else ""))
+                            Text(if (call.on) "Active" else if (past && call.repeatMin == 0) "Completed" else "Paused", color = MaterialTheme.colorScheme.primary)
+                            FlowRow {
+                                if (call.on) TextButton({ Store.save(context, call.copy(on = false)); changed() }) { Text("Pause") }
+                                else if (!past || call.repeatMin > 0) TextButton({
+                                    val resumed = call.copy(on = true)
+                                    Store.save(context, if (past) Alarms.next(resumed) else resumed)
+                                    changed()
+                                }) { Text("Resume") }
+                                TextButton({ editing = call.id; screen = "form" }) { Text("Edit") }
                                 TextButton({ Store.delete(context, call); changed() }) { Text("Delete") }
                             }
                         }
@@ -113,10 +132,11 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                 }
                 TextButton({ screen = "settings" }) { Text("Settings") }
             }
-            "new" -> NewCall { changed(); screen = "home" }
+            "form" -> CallForm(Store.load(context).find { it.id == editing }) { changed(); screen = "home" }
             else -> {
                 Text("Settings", style = MaterialTheme.typography.headlineMedium)
                 Choices(listOf("light", "dark", "system"), theme, onTheme)
+                TextButton({ screen = "legal" }) { Text("Terms and Privacy") }
                 Text("Enjoying GRIF? Following is optional.")
                 fun open(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
                 Button({ open("https://www.youtube.com/@MoonlitEchoes-g9x") }) { Text("Subscribe on YouTube") }
@@ -135,14 +155,14 @@ fun Choices(options: List<String>, selected: String, pick: (String) -> Unit) {
 }
 
 @Composable
-fun NewCall(done: () -> Unit) {
+fun CallForm(old: GrifCall?, done: () -> Unit) {
     val context = LocalContext.current
-    var name by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf("Friend") }
-    var at by rememberSaveable { mutableLongStateOf(System.currentTimeMillis() + 120_000) }
-    var ring by rememberSaveable { mutableStateOf("30") }
-    var repeat by rememberSaveable { mutableStateOf("Once") }
-    Text("New call", style = MaterialTheme.typography.headlineMedium)
+    var name by rememberSaveable { mutableStateOf(old?.name ?: "") }
+    var category by rememberSaveable { mutableStateOf(old?.category ?: "Friend") }
+    var at by rememberSaveable { mutableLongStateOf(old?.at ?: (System.currentTimeMillis() + 120_000)) }
+    var ring by rememberSaveable { mutableStateOf((old?.ring ?: 30).toString()) }
+    var repeat by rememberSaveable { mutableStateOf(when (old?.repeatMin) { 60 -> "Hourly"; 1440 -> "Daily"; 10080 -> "Weekly"; else -> "Once" }) }
+    Text(if (old == null) "New call" else "Edit call", style = MaterialTheme.typography.headlineMedium)
     OutlinedTextField(name, { name = it }, label = { Text("Caller name") })
     Choices(listOf("Work", "Family", "Friend", "Hospital", "Prison", "Wife", "Side Chick", "Son", "Daughter", "Mum", "Dad", "Sister", "Brother", "Doctor", "Pastor", "Lawyer", "Landlord"), category) { category = it }
     OutlinedTextField(category, { category = it }, label = { Text("Category (or type your own)") })
@@ -151,15 +171,16 @@ fun NewCall(done: () -> Unit) {
         DatePickerDialog(context, { _, y, m, d ->
             TimePickerDialog(context, { _, h, min -> c.set(y, m, d, h, min, 0); at = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
         }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-    }) { Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))) }
+    }) { Text(whenText(at)) }
     Text("Ring for (seconds)")
     Choices(listOf("15", "30", "60"), ring) { ring = it }
     Text("Repeat")
     Choices(listOf("Once", "Hourly", "Daily", "Weekly"), repeat) { repeat = it }
     Button({
         val minutes = when (repeat) { "Hourly" -> 60; "Daily" -> 1440; "Weekly" -> 10080; else -> 0 }
-        Store.save(context, GrifCall((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), name.trim(), category.trim(), at, ring.toInt(), minutes, true))
+        val id = old?.id ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+        Store.save(context, GrifCall(id, name.trim(), category.trim(), at, ring.toInt(), minutes, true))
         done()
-    }, enabled = name.isNotBlank() && at > System.currentTimeMillis()) { Text("Schedule") }
+    }, enabled = name.isNotBlank() && at > System.currentTimeMillis()) { Text(if (old == null) "Schedule" else "Save") }
     TextButton(done) { Text("Back") }
 }
