@@ -31,6 +31,8 @@ fun Header(icon: String, title: String, line: String) {
             Text(line, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
+    // Quick Escapes sits at the top of the My calls page.
+    if (title == "My calls") QuickEscapes()
 }
 
 @Composable
