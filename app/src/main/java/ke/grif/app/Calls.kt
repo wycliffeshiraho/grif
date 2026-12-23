@@ -74,6 +74,8 @@ class RingReceiver : BroadcastReceiver() {
             .setContentIntent(PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setTimeoutAfter(call.ring * 1000L)
             .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setFullScreenIntent(PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
             .build()
         note.flags = note.flags or Notification.FLAG_INSISTENT
         manager.notify(call.id, note)
