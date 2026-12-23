@@ -82,9 +82,19 @@ class RingReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, intent: Intent) {
-        Store.load(c).filter { it.on }.forEach {
-            Store.save(c, if (it.at > System.currentTimeMillis()) it else Alarms.next(it))
+    override fun onReceive(c: Context, intent: Intent) = restore(c)
+
+    companion object {
+        // Sets every active alarm again. A call missed in the last 10 minutes rings shortly.
+        fun restore(c: Context) {
+            val now = System.currentTimeMillis()
+            Store.load(c).filter { it.on }.forEach {
+                Store.save(c, when {
+                    it.at > now -> it
+                    now - it.at < 600_000L -> it.copy(at = now + 15_000L)
+                    else -> Alarms.next(it)
+                })
+            }
         }
     }
 }
