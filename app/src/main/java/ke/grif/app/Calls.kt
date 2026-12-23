@@ -125,7 +125,7 @@ class IncomingActivity : ComponentActivity() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         Button({ finish() }) { Text(if (answered) "End" else "Decline") }
-                        if (!answered) Button({ stop(); answered = true }) { Text("Answer") }
+                        if (!answered) Button({ stop(); answered = true; recordAnswered(this@IncomingActivity, intent.getStringExtra("name") ?: "") }) { Text("Answer") }
                     }
                 }
             }
