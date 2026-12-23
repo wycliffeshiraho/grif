@@ -41,6 +41,7 @@ fun Backdrop(screen: String) {
     var world by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { world++; delay(1000) } }
     val city = screen == "settings"
+    val night = androidx.compose.material3.MaterialTheme.colorScheme.background.red < 0.5f
     val tint by animateColorAsState(accents[world % accents.size], tween(1000, easing = LinearEasing), label = "world")
     val drift by rememberInfiniteTransition(label = "float").animateFloat(0f, 6.283f, infiniteRepeatable(tween(8000, easing = LinearEasing)), label = "drift")
     Canvas(Modifier.fillMaxSize()) {
@@ -48,11 +49,11 @@ fun Backdrop(screen: String) {
         val h = size.height
         val u = w / 40
         if (city) {
-            drawRect(Color(0xFF0B1020))
+            drawRect(if (night) Color(0xFF0B1020) else Color(0xFFDDE7F5))
             drawCircle(Color(0xFFE8E2C0), u * 3, Offset(w * 0.78f, h * 0.14f))
             for (i in 0..9) {
                 val top = h * (0.62f + 0.04f * ((i * 7) % 5))
-                drawRect(Color(0xFF1C2238), Offset(i * w / 10, top), Size(w / 11, h - top))
+                drawRect(if (night) Color(0xFF1C2238) else Color(0xFFB7C4DA), Offset(i * w / 10, top), Size(w / 11, h - top))
                 drawRect(Color(0xFFE0A940), Offset(i * w / 10 + u, top + u * 2), Size(u * 0.6f, u))
             }
         } else {
