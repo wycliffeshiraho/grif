@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -104,7 +105,9 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
         LegalScreen("Back", false) { screen = "settings" }
         return
     }
-    Scaffold(bottomBar = {
+    GrifTheme(if (screen == "settings") "dark" else theme) {
+    Backdrop(screen)
+    Scaffold(containerColor = Color.Transparent, bottomBar = {
         if (screen != "form") NavigationBar {
             listOf(Triple("home", "\uD83C\uDFE0", "Home"), Triple("calls", "\uD83D\uDCDE", "My calls"), Triple("settings", "\u2699\uFE0F", "Settings")).forEach { (key, icon, label) ->
                 NavigationBarItem(screen == key, { screen = key }, { Text(icon) }, label = { Text(label) })
@@ -192,12 +195,17 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
             }
         }
     }
+    }
 }
 
 @Composable
 fun Choices(options: List<String>, selected: String, pick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { FilterChip(selected == it, { pick(it) }, { Text(it) }) }
+        options.forEach {
+            val face = mapOf("15" to "\u26A1", "30" to "\uD83D\uDD14", "60" to "\uD83D\uDC22", "Once" to "\u2728", "Hourly" to "\u23F0", "Daily" to "\uD83C\uDF1E", "Weekly" to "\uD83D\uDCC5")[it]
+            val grow by androidx.compose.animation.core.animateFloatAsState(if (selected == it) 1.12f else 1f, androidx.compose.animation.core.spring(0.35f), label = "chip")
+            FilterChip(selected == it, { pick(it) }, { Text(if (face == null) it else face + " " + it) }, Modifier.graphicsLayer(scaleX = grow, scaleY = grow), shape = RoundedCornerShape(50))
+        }
     }
 }
 
@@ -226,8 +234,8 @@ fun CallForm(old: GrifCall?, done: () -> Unit) {
     var category by rememberSaveable { mutableStateOf(if (oldCategory in categories) oldCategory else "Custom") }
     var custom by rememberSaveable { mutableStateOf(if (oldCategory in categories) "" else oldCategory) }
     var at by rememberSaveable { mutableLongStateOf(old?.at ?: (System.currentTimeMillis() + 120_000)) }
-    var ring by rememberSaveable { mutableStateOf((old?.ring ?: 30).toString()) }
-    var repeat by rememberSaveable { mutableStateOf(when (old?.repeatMin) { 60 -> "Hourly"; 1440 -> "Daily"; 10080 -> "Weekly"; else -> "Once" }) }
+    var ring by rememberSaveable { mutableStateOf(old?.ring?.toString() ?: "") }
+    var repeat by rememberSaveable { mutableStateOf(when (old?.repeatMin) { 60 -> "Hourly"; 1440 -> "Daily"; 10080 -> "Weekly"; else -> if (old == null) "" else "Once" }) }
     val chosen = if (category == "Custom") custom.trim() else category
     Header("\u2728", if (old == null) "New call" else "Edit call", "Who should rescue you?")
     SavedCallers { n, c ->
@@ -237,21 +245,36 @@ fun CallForm(old: GrifCall?, done: () -> Unit) {
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Caller name") })
     CategoryMenu(category) { category = it }
     if (category == "Custom") OutlinedTextField(custom, { custom = it }, Modifier.fillMaxWidth(), label = { Text("Your category") })
-    OutlinedButton({
+    var timed by rememberSaveable { mutableStateOf(old != null) }
+    val who = name.isNotBlank() && chosen.isNotBlank()
+    Step(who) {
         val c = Calendar.getInstance().apply { timeInMillis = at }
-        DatePickerDialog(context, { _, y, m, d ->
-            TimePickerDialog(context, { _, h, min -> c.set(y, m, d, h, min, 0); at = c.timeInMillis }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
-        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
-    }, Modifier.fillMaxWidth()) { Text(whenText(at)) }
-    Text("Ring for (seconds)")
-    Choices(listOf("15", "30", "60"), ring) { ring = it }
-    Text("Repeat")
-    Choices(listOf("Once", "Hourly", "Daily", "Weekly"), repeat) { repeat = it }
+        OutlinedButton({
+            DatePickerDialog(context, { _, y, m, d -> c.set(y, m, d); at = c.timeInMillis }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).show()
+        }, Modifier.fillMaxWidth(), enabled = who) { Text("\uD83D\uDCC5 Pick the date") }
+        Button({
+            TimePickerDialog(context, { _, h, min -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); c.set(Calendar.SECOND, 0); at = c.timeInMillis; timed = true }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+        }, Modifier.fillMaxWidth(), enabled = who) { Text("\u23F0 Pick the exact time") }
+        Text("Rings: " + whenText(at))
+    }
+    Step(who && timed) {
+        Text("Ring for (seconds)")
+        Choices(listOf("15", "30", "60"), ring) { if (who && timed) ring = it }
+        Text("Repeat")
+        Choices(listOf("Once", "Hourly", "Daily", "Weekly"), repeat) { if (who && timed) repeat = it }
+    }
     Button({
         val minutes = when (repeat) { "Hourly" -> 60; "Daily" -> 1440; "Weekly" -> 10080; else -> 0 }
         val id = old?.id ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         Store.save(context, GrifCall(id, name.trim(), chosen, at, ring.toInt(), minutes, true))
         done()
-    }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && chosen.isNotBlank() && at > System.currentTimeMillis()) { Text(if (old == null) "Schedule" else "Save") }
+    }, Modifier.fillMaxWidth(), enabled = who && timed && ring.isNotEmpty() && repeat.isNotEmpty() && at > System.currentTimeMillis()) { Text(if (old == null) "Schedule" else "Save") }
     TextButton(done) { Text("Back") }
+}
+
+// Faded until the step before it is filled. (True blur needs Android 12.)
+@Composable
+fun Step(open: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (open) 1f else 0.25f, label = "step")
+    Column(Modifier.fillMaxWidth().graphicsLayer(alpha = alpha), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, content)
 }
