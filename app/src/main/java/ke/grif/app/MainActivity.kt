@@ -74,7 +74,7 @@ fun GrifTheme(mode: String? = null, content: @Composable () -> Unit) {
 
 class MainActivity : ComponentActivity() {
     private var refresh by mutableIntStateOf(0)
-    override fun onResume() { super.onResume(); refresh++ }
+    override fun onResume() { super.onResume(); BootReceiver.restore(this); refresh++ }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -120,7 +120,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                 when (screen) {
                     "home" -> {
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(Color(0xFF4A0012), Color(0xFFA31D3D)))).padding(24.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(Color(0xFF800020), Color(0xFFD6336C), Color(0xFFE8590C)))).padding(24.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -130,9 +130,9 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                         }
                         Text("What GRIF helps with", style = MaterialTheme.typography.titleLarge)
                         problems.forEachIndexed { i, (title, detail) ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text((i + 1).toString(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineMedium)
+                            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = accents[i % accents.size].copy(alpha = 0.14f))) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Bubble(listOf("\uD83D\uDCAC", "\u23F3", "\uD83D\uDE05", "\uD83D\uDCF2", "\uD83D\uDEA8")[i], accents[i % accents.size])
                                     Column {
                                         Text(title, style = MaterialTheme.typography.titleMedium)
                                         Text(detail)
@@ -143,7 +143,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                         Button({ editing = 0; screen = "form" }, Modifier.fillMaxWidth()) { Text("Schedule my exit") }
                     }
                     "calls" -> {
-                        Text("My calls", style = MaterialTheme.typography.headlineMedium)
+                        Header("\uD83D\uDCDE", "My calls", "Your planned exits")
                         Button({ editing = 0; screen = "form" }) { Text("+ New call") }
                         if (refresh >= 0 && !Alarms.canBeExact(context)) {
                             TextButton({ context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }) {
@@ -151,11 +151,15 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                             }
                         }
                         val calls = remember(refresh) { Store.load(context).sortedBy { it.at } }
-                        if (calls.isEmpty()) Text("No calls yet. Add your first one!")
+                        if (calls.isEmpty()) {
+                            Text("\uD83D\uDCF5", style = MaterialTheme.typography.displayLarge)
+                            Text("No calls yet. Add your first one!")
+                        }
                         calls.forEach { call ->
                             val past = call.at <= System.currentTimeMillis()
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp)) {
+                                    Bubble(call.name.take(1).uppercase(), accents[Math.floorMod(call.name.hashCode(), accents.size)])
                                     Text(call.name + " \u00B7 " + call.category, style = MaterialTheme.typography.titleMedium)
                                     Text(whenText(call.at))
                                     Text("Rings " + call.ring + "s" + (if (call.repeatMin > 0) ", every " + call.repeatMin + " min" else ""))
@@ -176,7 +180,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                     }
                     "form" -> CallForm(Store.load(context).find { it.id == editing }) { changed(); screen = "calls" }
                     else -> {
-                        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+                        Header("\u2699\uFE0F", "Settings", "Make GRIF yours")
                         Choices(listOf("light", "dark", "system"), theme, onTheme)
                         TextButton({ screen = "legal" }) { Text("Terms and Privacy") }
                         Text("Enjoying GRIF? Following is optional.")
@@ -225,7 +229,7 @@ fun CallForm(old: GrifCall?, done: () -> Unit) {
     var ring by rememberSaveable { mutableStateOf((old?.ring ?: 30).toString()) }
     var repeat by rememberSaveable { mutableStateOf(when (old?.repeatMin) { 60 -> "Hourly"; 1440 -> "Daily"; 10080 -> "Weekly"; else -> "Once" }) }
     val chosen = if (category == "Custom") custom.trim() else category
-    Text(if (old == null) "New call" else "Edit call", style = MaterialTheme.typography.headlineMedium)
+    Header("\u2728", if (old == null) "New call" else "Edit call", "Who should rescue you?")
     SavedCallers { n, c ->
         name = n
         if (c in categories) { category = c; custom = "" } else { category = "Custom"; custom = c }
