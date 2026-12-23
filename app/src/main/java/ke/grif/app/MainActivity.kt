@@ -116,8 +116,8 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
     }) { inner ->
         key(screen) {
             Column(
-                Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding().verticalScroll(rememberScrollState()).padding(20.dp).heightIn(min = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 160).dp),
+                verticalArrangement = Spread,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 when (screen) {
@@ -147,7 +147,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                     }
                     "calls" -> {
                         Header("\uD83D\uDCDE", "My calls", "Your planned exits")
-                        Button({ editing = 0; screen = "form" }) { Text("+ New call") }
+                        LiveButton("\u2795 New call") { editing = 0; screen = "form" }
                         if (refresh >= 0 && !Alarms.canBeExact(context)) {
                             TextButton({ context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))) }) {
                                 Text("Allow exact alarms so calls ring on time")
@@ -168,14 +168,14 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                                     Text("Rings " + call.ring + "s" + (if (call.repeatMin > 0) ", every " + call.repeatMin + " min" else ""))
                                     Text(if (call.on) "Active" else if (past && call.repeatMin == 0) "Completed" else "Paused", color = MaterialTheme.colorScheme.primary)
                                     FlowRow {
-                                        if (call.on) TextButton({ Store.save(context, call.copy(on = false)); changed() }) { Text("Pause") }
+                                        if (call.on) TextButton({ Store.save(context, call.copy(on = false)); changed() }) { Text("\u23F8 Pause") }
                                         else if (!past || call.repeatMin > 0) TextButton({
                                             val resumed = call.copy(on = true)
                                             Store.save(context, if (past) Alarms.next(resumed) else resumed)
                                             changed()
-                                        }) { Text("Resume") }
-                                        TextButton({ editing = call.id; screen = "form" }) { Text("Edit") }
-                                        TextButton({ Store.delete(context, call); changed() }) { Text("Delete") }
+                                        }) { Text("\u25B6\uFE0F Resume") }
+                                        TextButton({ editing = call.id; screen = "form" }) { Text("\u270F\uFE0F Edit") }
+                                        TextButton({ Store.delete(context, call); changed() }) { Text("\uD83D\uDDD1 Delete") }
                                     }
                                 }
                             }
@@ -185,11 +185,12 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                     else -> {
                         Header("\u2699\uFE0F", "Settings", "Make GRIF yours")
                         Choices(listOf("light", "dark", "system"), theme, onTheme)
-                        TextButton({ screen = "legal" }) { Text("Terms and Privacy") }
+                        MyPhoto()
+                        LiveButton("\uD83D\uDCDC Terms and Privacy") { screen = "legal" }
                         Text("Enjoying GRIF? Following is optional.")
                         fun open(url: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-                        Button({ open("https://www.youtube.com/@MoonlitEchoes-g9x") }) { Text("Subscribe on YouTube") }
-                        Button({ open("https://www.instagram.com/donn.eking/") }) { Text("Follow on Instagram") }
+                        LiveButton("\u25B6\uFE0F Subscribe on YouTube") { open("https://www.youtube.com/@MoonlitEchoes-g9x") }
+                        LiveButton("\uD83D\uDCF8 Follow on Instagram") { open("https://www.instagram.com/donn.eking/") }
                     }
                 }
             }
