@@ -31,8 +31,15 @@ fun Header(icon: String, title: String, line: String) {
             Text(line, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
-    // Quick Escapes sits at the top of the My calls page.
-    if (title == "My calls") QuickEscapes()
+    // Extra sections sit under their page header.
+    if (title == "My calls") {
+        Companion()
+        CheckIn()
+        NextCall()
+        QuickEscapes()
+        Badges()
+    }
+    if (title == "Settings") CompanionSwitches()
 }
 
 @Composable
