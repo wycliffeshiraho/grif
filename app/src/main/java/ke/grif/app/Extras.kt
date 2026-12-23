@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,10 +26,10 @@ import java.io.File
 fun LiveButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF800020), Color(0xFFD6336C), Color(0xFFE8590C))))
+            .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)))
             .clickable(onClick = onClick).padding(16.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, style = MaterialTheme.typography.titleMedium) }
+    ) { Text(text, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) }
 }
 
 // Optional photo of the person using the app. It stays on the phone.
