@@ -105,7 +105,7 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
         LegalScreen("Back", false) { screen = "settings" }
         return
     }
-    GrifTheme(if (screen == "settings") "dark" else theme) {
+    GrifTheme(theme) {
     Backdrop(screen)
     Scaffold(containerColor = Color.Transparent, bottomBar = {
         if (screen != "form") NavigationBar {
@@ -123,13 +123,13 @@ fun App(theme: String, refresh: Int, changed: () -> Unit, onTheme: (String) -> U
                 when (screen) {
                     "home" -> {
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(Color(0xFF800020), Color(0xFFD6336C), Color(0xFFE8590C)))).padding(24.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary))).padding(24.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Image(painterResource(R.drawable.ic_logo), "GRIF logo", Modifier.size(80.dp))
-                            Text("GRIF", color = Color.White, style = MaterialTheme.typography.displaySmall)
-                            Text("Step out, naturally.", color = Color(0xFFFFD9DC), style = MaterialTheme.typography.titleMedium)
+                            Text("GRIF", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.displaySmall)
+                            Text("Step out, naturally.", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium)
                         }
                         Text("What GRIF helps with", style = MaterialTheme.typography.titleLarge)
                         problems.forEachIndexed { i, (title, detail) ->
