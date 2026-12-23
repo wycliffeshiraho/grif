@@ -20,15 +20,15 @@ val accents = listOf(Color(0xFFD6336C), Color(0xFFE8590C), Color(0xFF7048E8), Co
 fun Header(icon: String, title: String, line: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF800020), Color(0xFFD6336C), Color(0xFFE8590C))))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary)))
             .padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(icon, style = MaterialTheme.typography.displaySmall)
         Column {
-            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            Text(line, color = Color.White)
+            Text(title, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineSmall)
+            Text(line, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }
