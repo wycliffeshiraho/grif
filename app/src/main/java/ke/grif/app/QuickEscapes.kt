@@ -18,10 +18,9 @@ private val presets = listOf(
     "\u2728 Create a custom escape" to ""
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickEscapes() {
-    val context = LocalContext.current
     var open by remember { mutableIntStateOf(-1) }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Text("Quick Escapes", style = MaterialTheme.typography.titleLarge)
@@ -34,7 +33,7 @@ fun QuickEscapes() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun PresetEditor(i: Int, defaultLabel: String) {
     val context = LocalContext.current
@@ -76,20 +75,12 @@ private fun PresetEditor(i: Int, defaultLabel: String) {
             saveFavourite()
             val at = exact ?: (System.currentTimeMillis() + delay * 60_000L)
             val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+            wantReminder(context, id, remind)
             Store.save(context, GrifCall(id, label.trim(), "Quick Escape", at, ring, 0, true))
-            if (remind) setReminder(context, id, at - 300_000L)
             (context as Activity).recreate()
         }, Modifier.fillMaxWidth(), enabled = label.isNotBlank()) { Text("Schedule escape") }
         TextButton({ saveFavourite() }) { Text("Save as my favourite") }
     }
-}
-
-private fun setReminder(c: Context, id: Int, at: Long) {
-    if (at <= System.currentTimeMillis()) return
-    val pending = PendingIntent.getBroadcast(c, id, Intent(c, ReminderReceiver::class.java).putExtra("id", id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val manager = c.getSystemService(AlarmManager::class.java)
-    if (Alarms.canBeExact(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-    else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
 }
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -103,7 +94,7 @@ class ReminderReceiver : BroadcastReceiver() {
         manager.notify("reminder", id, Notification.Builder(c, "reminders")
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("GRIF reminder")
-            .setContentText("Your simulated call is at " + whenText(call.at))
+            .setContentText("Your simulated call is at " + whenText(call.at) + ". I've got your back!")
             .setAutoCancel(true)
             .build())
     }
