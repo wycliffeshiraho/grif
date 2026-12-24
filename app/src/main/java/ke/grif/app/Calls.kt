@@ -46,6 +46,7 @@ object Alarms {
         val manager = c.getSystemService(AlarmManager::class.java)
         val pending = PendingIntent.getBroadcast(c, call.id, Intent(c, RingReceiver::class.java).putExtra("id", call.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.cancel(pending)
+        syncReminder(c, call)
         if (!call.on) return
         if (canBeExact(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
         else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
@@ -89,6 +90,7 @@ class BootReceiver : BroadcastReceiver() {
     companion object {
         // Sets every active alarm again. A call missed in the last 10 minutes rings shortly.
         fun restore(c: Context) {
+            if (c is MainActivity) greet(c)
             val now = System.currentTimeMillis()
             Store.load(c).filter { it.on }.forEach {
                 Store.save(c, when {
@@ -116,7 +118,9 @@ class IncomingActivity : ComponentActivity() {
         setContent {
             GrifTheme {
                 var answered by remember { mutableStateOf(false) }
-                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+                var ended by remember { mutableStateOf(false) }
+                if (ended) CheckIn { finish() }
+                else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CallerPhoto(intent.getStringExtra("name") ?: "")
                         Text(intent.getStringExtra("name") ?: "", style = MaterialTheme.typography.displaySmall)
@@ -124,7 +128,7 @@ class IncomingActivity : ComponentActivity() {
                         Text(if (answered) "Connected" else "GRIF simulated call")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        Button({ finish() }) { Text(if (answered) "End" else "Decline") }
+                        Button({ if (answered && checkInOn(this@IncomingActivity)) ended = true else finish() }) { Text(if (answered) "End" else "Decline") }
                         if (!answered) Button({ stop(); answered = true; recordAnswered(this@IncomingActivity, intent.getStringExtra("name") ?: "") }) { Text("Answer") }
                     }
                 }
