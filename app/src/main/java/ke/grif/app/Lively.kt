@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val accents = listOf(Color(0xFFD6336C), Color(0xFFE8590C), Color(0xFF7048E8), Color(0xFF0C8599), Color(0xFF2B8A3E))
+val accents = listOf(Color(0xFF1565C0), Color(0xFF0277BD), Color(0xFF283593), Color(0xFF00838F), Color(0xFF1E88E5))
 
 @Composable
 fun Header(icon: String, title: String, line: String) {
