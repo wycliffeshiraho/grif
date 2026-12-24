@@ -60,13 +60,15 @@ fun GrifTheme(mode: String? = null, content: @Composable () -> Unit) {
         WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !dark
     }
     val colors = if (dark) darkColorScheme(
-        primary = Color(0xFFFFB3B8), onPrimary = Color(0xFF5C0A18), secondaryContainer = Color(0xFF6E2532),
-        onSecondaryContainer = Color(0xFFFFDADC), background = Color(0xFF211214), surface = Color(0xFF211214),
-        surfaceContainer = Color(0xFF2E1A1D), surfaceContainerHighest = Color(0xFF3D2427)
+        primary = Color(0xFF90CAF9), onPrimary = Color(0xFF062A55), secondaryContainer = Color(0xFF1E4A7A),
+        onSecondaryContainer = Color(0xFFD6E9FF), background = Color(0xFF0B1626), surface = Color(0xFF0B1626),
+        surfaceContainerLow = Color(0xFF10203A), surfaceContainer = Color(0xFF13243B),
+        surfaceContainerHigh = Color(0xFF172B46), surfaceContainerHighest = Color(0xFF1B3150)
     ) else lightColorScheme(
-        primary = Color(0xFF800020), onPrimary = Color.White, secondaryContainer = Color(0xFFFFD9DC),
-        onSecondaryContainer = Color(0xFF400011), background = Color(0xFFFFF5F4), surface = Color(0xFFFFF5F4),
-        surfaceContainer = Color(0xFFFBEAEA), surfaceContainerHighest = Color(0xFFF8E1E2)
+        primary = Color(0xFF0D47A1), onPrimary = Color.White, secondaryContainer = Color(0xFFBBDEFB),
+        onSecondaryContainer = Color(0xFF002F6C), background = Color(0xFFF3F8FF), surface = Color(0xFFF3F8FF),
+        surfaceContainerLow = Color(0xFFEBF4FF), surfaceContainer = Color(0xFFE3F0FF),
+        surfaceContainerHigh = Color(0xFFDDEDFF), surfaceContainerHighest = Color(0xFFD6E9FF)
     )
     MaterialTheme(colors, Shapes(medium = RoundedCornerShape(24.dp))) {
         Surface(Modifier.fillMaxSize(), content = content)
