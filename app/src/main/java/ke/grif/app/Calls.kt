@@ -48,8 +48,11 @@ object Alarms {
         manager.cancel(pending)
         syncReminder(c, call)
         if (!call.on) return
-        if (canBeExact(c)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
-        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
+        // An alarm-clock alarm is not held back by battery saving.
+        if (canBeExact(c)) {
+            val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(call.at, show), pending)
+        } else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, call.at, pending)
     }
     fun next(call: GrifCall): GrifCall {
         if (call.repeatMin == 0) return call.copy(on = false)
@@ -63,12 +66,12 @@ class RingReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val call = Store.load(c).find { it.id == intent.getIntExtra("id", -1) && it.on } ?: return
         val manager = c.getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel("calls", "Simulated calls", NotificationManager.IMPORTANCE_HIGH)
-        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
+        val channel = NotificationChannel(ringChannel(c), "Simulated calls", NotificationManager.IMPORTANCE_HIGH)
+        channel.setSound(ringUri(c), android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
         channel.vibrationPattern = longArrayOf(0, 800, 800)
         manager.createNotificationChannel(channel)
         val open = Intent(c, IncomingActivity::class.java).putExtra("name", call.name).putExtra("category", call.category).putExtra("ring", call.ring).putExtra("id", call.id)
-        val note = Notification.Builder(c, "calls")
+        val note = Notification.Builder(c, ringChannel(c))
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(call.name)
             .setContentText("GRIF simulated call (" + call.category + ")")
@@ -108,7 +111,8 @@ class IncomingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("id", 0))
-        val tone = RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+        val tone = RingtoneManager.getRingtone(this, ringUri(this))
+        if (Build.VERSION.SDK_INT >= 28) tone?.isLooping = true
         val vibrator = getSystemService(Vibrator::class.java)
         val handler = Handler(Looper.getMainLooper())
         tone?.play()
