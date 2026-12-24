@@ -39,7 +39,10 @@ fun Header(icon: String, title: String, line: String) {
         QuickEscapes()
         Badges()
     }
-    if (title == "Settings") CompanionSwitches()
+    if (title == "Settings") {
+        SongPicker()
+        CompanionSwitches()
+    }
 }
 
 @Composable
