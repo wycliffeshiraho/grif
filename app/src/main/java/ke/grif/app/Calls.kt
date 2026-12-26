@@ -66,23 +66,26 @@ class RingReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val call = Store.load(c).find { it.id == intent.getIntExtra("id", -1) && it.on } ?: return
         val manager = c.getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(ringChannel(c), "Simulated calls", NotificationManager.IMPORTANCE_HIGH)
-        channel.setSound(ringUri(c), android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
-        channel.vibrationPattern = longArrayOf(0, 800, 800)
+        // Silent channel: RingService makes the sound.
+        val channel = NotificationChannel("grif_ring", "Incoming GRIF calls", NotificationManager.IMPORTANCE_HIGH)
+        channel.setSound(null, null)
         manager.createNotificationChannel(channel)
         val open = Intent(c, IncomingActivity::class.java).putExtra("name", call.name).putExtra("category", call.category).putExtra("ring", call.ring).putExtra("id", call.id)
-        val note = Notification.Builder(c, ringChannel(c))
+        val screen = PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(c, 0, Intent(c, RingService::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val note = Notification.Builder(c, "grif_ring")
             .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(call.name)
-            .setContentText("GRIF simulated call (" + call.category + ")")
-            .setContentIntent(PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            .setTimeoutAfter(call.ring * 1000L)
+            .setContentText("GRIF simulated call (" + call.category + "). Tap to answer.")
+            .setContentIntent(screen)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_CALL)
-            .setFullScreenIntent(PendingIntent.getActivity(c, call.id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+            .setFullScreenIntent(screen, true)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
             .build()
-        note.flags = note.flags or Notification.FLAG_INSISTENT
-        manager.notify(call.id, note)
+        runCatching {
+            c.startForegroundService(Intent(c, RingService::class.java).putExtra("note", note).putExtra("id", call.id).putExtra("ring", call.ring))
+        }.onFailure { manager.notify(call.id, note) }
         Store.save(c, Alarms.next(call))
     }
 }
@@ -110,6 +113,7 @@ class IncomingActivity : ComponentActivity() {
     private var stop: () -> Unit = {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        stopService(Intent(this, RingService::class.java))
         getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("id", 0))
         val tone = RingtoneManager.getRingtone(this, ringUri(this))
         if (Build.VERSION.SDK_INT >= 28) tone?.isLooping = true
